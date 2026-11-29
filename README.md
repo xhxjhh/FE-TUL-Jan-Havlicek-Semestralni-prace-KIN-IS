@@ -1,0 +1,1 @@
+# FE-TUL-Jan-Havlicek-Semestralni-prace-KIN-IS
