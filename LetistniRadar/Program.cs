@@ -3,13 +3,21 @@ namespace LetistniRadar
     /// <summary>
     /// Simulátor letištního radaru – semestrální projekt (konzolová aplikace v C#).
     ///
-    /// ETAPA 1 / COMMIT 1: Základní kostra aplikace.
+    /// ETAPA 1: Základní kostra aplikace a radarová mřížka.
     ///  - Úvodní obrazovka a hlavní menu.
     ///  - Ošetřený vstup od uživatele (TryParse + kontrola rozsahu).
     ///  - Opakované spuštění voleb bez nutnosti ukončit program.
+    ///  - Vykreslení radarové mřížky (dvourozměrné pole) s rámečkem.
     /// </summary>
     internal class Program
     {
+        // Rozměry radarové mřížky: výška = počet řádků, šířka = počet sloupců.
+        private const int RadarHeight = 20;
+        private const int RadarWidth = 40;
+
+        // Symbol prázdné buňky (volný vzdušný prostor).
+        private const char EmptyCell = '.';
+
         /// <summary>
         /// Vstupní bod programu. Obsahuje hlavní smyčku, která umožňuje
         /// opakované spuštění voleb bez ukončení aplikace.
@@ -88,9 +96,8 @@ namespace LetistniRadar
         }
 
         /// <summary>
-        /// Spustí novou hru.
-        /// Zatím obsahuje pouze přípravu – radarová mřížka bude doplněna
-        /// v navazujícím commitu.
+        /// Spustí novou hru a vykreslí radarovou mřížku.
+        /// Zatím se jedná o prázdný radar bez letadel a přistávací plochy.
         /// </summary>
         private static void StartGame()
         {
@@ -99,9 +106,72 @@ namespace LetistniRadar
             Console.WriteLine("--- Nová hra ---");
             Console.ResetColor();
             Console.WriteLine();
-            Console.WriteLine("Příprava hry...");
-            Console.WriteLine("Radarová mřížka bude doplněna v další části.");
+
+            // Vytvoření a vykreslení radarové mřížky.
+            char[,] radar = CreateRadar();
+            RenderRadar(radar);
+
             Pause();
+        }
+
+        /// <summary>
+        /// Vytvoří radarovou mřížku (dvourozměrné pole) a vyplní ji
+        /// prázdnými buňkami.
+        /// </summary>
+        /// <returns>Inicializované dvourozměrné pole znaků.</returns>
+        private static char[,] CreateRadar()
+        {
+            char[,] radar = new char[RadarHeight, RadarWidth];
+
+            // Vyplnění celého pole prázdnými buňkami.
+            for (int row = 0; row < RadarHeight; row++)
+            {
+                for (int col = 0; col < RadarWidth; col++)
+                {
+                    radar[row, col] = EmptyCell;
+                }
+            }
+
+            return radar;
+        }
+
+        /// <summary>
+        /// Vykreslí radarovou mřížku do konzole včetně rámečku.
+        /// </summary>
+        /// <param name="radar">Radarová mřížka k vykreslení.</param>
+        private static void RenderRadar(char[,] radar)
+        {
+            // Horní okraj rámečku.
+            Console.ForegroundColor = ConsoleColor.DarkGray;
+            Console.Write("+");
+            for (int col = 0; col < RadarWidth; col++)
+            {
+                Console.Write("-");
+            }
+            Console.WriteLine("+");
+
+            // Jednotlivé řádky radaru.
+            for (int row = 0; row < RadarHeight; row++)
+            {
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.Write("|");
+
+                for (int col = 0; col < RadarWidth; col++)
+                {
+                    Console.Write(radar[row, col]);
+                }
+
+                Console.WriteLine("|");
+            }
+
+            // Dolní okraj rámečku.
+            Console.Write("+");
+            for (int col = 0; col < RadarWidth; col++)
+            {
+                Console.Write("-");
+            }
+            Console.WriteLine("+");
+            Console.ResetColor();
         }
 
         /// <summary>
