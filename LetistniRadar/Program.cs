@@ -18,6 +18,10 @@ namespace LetistniRadar
         // Symbol prázdné buňky (volný vzdušný prostor).
         private const char EmptyCell = '.';
 
+        // Symboly použité na radaru.
+        private const char LandingPad = 'P';    // přistávací plocha
+        private const char PlaneSymbol = 'A';   // letadlo ve vzduchu
+
         /// <summary>
         /// Vstupní bod programu. Obsahuje hlavní smyčku, která umožňuje
         /// opakované spuštění voleb bez ukončení aplikace.
@@ -96,8 +100,8 @@ namespace LetistniRadar
         }
 
         /// <summary>
-        /// Spustí novou hru a vykreslí radarovou mřížku.
-        /// Zatím se jedná o prázdný radar bez letadel a přistávací plochy.
+        /// Spustí novou hru a vykreslí radarovou mřížku s přistávací plochou
+        /// a jedním statickým letadlem (pohyb bude doplněn později).
         /// </summary>
         private static void StartGame()
         {
@@ -107,16 +111,18 @@ namespace LetistniRadar
             Console.ResetColor();
             Console.WriteLine();
 
-            // Vytvoření a vykreslení radarové mřížky.
+            // Vytvoření radarové mřížky a přidání jednoho letadla.
             char[,] radar = CreateRadar();
+            radar[3, 5] = PlaneSymbol; // dočasně statické letadlo
+
             RenderRadar(radar);
 
             Pause();
         }
 
         /// <summary>
-        /// Vytvoří radarovou mřížku (dvourozměrné pole) a vyplní ji
-        /// prázdnými buňkami.
+        /// Vytvoří radarovou mřížku (dvourozměrné pole), vyplní ji prázdnými
+        /// buňkami a doprostřed umístí přistávací plochu.
         /// </summary>
         /// <returns>Inicializované dvourozměrné pole znaků.</returns>
         private static char[,] CreateRadar()
@@ -132,11 +138,24 @@ namespace LetistniRadar
                 }
             }
 
+            // Přistávací plocha 3x3 umístěná do středu radaru.
+            int centerRow = RadarHeight / 2;
+            int centerCol = RadarWidth / 2;
+
+            for (int row = centerRow - 1; row <= centerRow + 1; row++)
+            {
+                for (int col = centerCol - 1; col <= centerCol + 1; col++)
+                {
+                    radar[row, col] = LandingPad;
+                }
+            }
+
             return radar;
         }
 
         /// <summary>
-        /// Vykreslí radarovou mřížku do konzole včetně rámečku.
+        /// Vykreslí radarovou mřížku do konzole včetně rámečku
+        /// a barevného odlišení jednotlivých prvků.
         /// </summary>
         /// <param name="radar">Radarová mřížka k vykreslení.</param>
         private static void RenderRadar(char[,] radar)
@@ -158,9 +177,14 @@ namespace LetistniRadar
 
                 for (int col = 0; col < RadarWidth; col++)
                 {
-                    Console.Write(radar[row, col]);
+                    char cell = radar[row, col];
+
+                    // Každý typ prvku má vlastní barvu.
+                    Console.ForegroundColor = ColorFor(cell);
+                    Console.Write(cell);
                 }
 
+                Console.ForegroundColor = ConsoleColor.DarkGray;
                 Console.WriteLine("|");
             }
 
@@ -172,6 +196,22 @@ namespace LetistniRadar
             }
             Console.WriteLine("+");
             Console.ResetColor();
+        }
+
+        /// <summary>
+        /// Vrátí barvu odpovídající danému symbolu na radaru.
+        /// </summary>
+        private static ConsoleColor ColorFor(char cell)
+        {
+            switch (cell)
+            {
+                case PlaneSymbol:
+                    return ConsoleColor.Yellow;
+                case LandingPad:
+                    return ConsoleColor.Green;
+                default:
+                    return ConsoleColor.DarkGray;
+            }
         }
 
         /// <summary>
@@ -188,8 +228,13 @@ namespace LetistniRadar
             Console.WriteLine("Cílem je navést letadla na přistávací plochu (P)");
             Console.WriteLine("dříve, než jim dojde palivo. Letadla se nesmí srazit.");
             Console.WriteLine();
+            Console.WriteLine("Symboly na radaru:");
+            Console.WriteLine("  A - letadlo ve vzduchu");
+            Console.WriteLine("  P - přistávací plocha");
+            Console.WriteLine("  . - prázdný vzdušný prostor");
+            Console.WriteLine();
             Console.ForegroundColor = ConsoleColor.DarkGray;
-            Console.WriteLine("(Symboly a podrobná pravidla doplníme v dalších částech.)");
+            Console.WriteLine("(Pohyb letadel a pravidla doplníme v dalších částech.)");
             Console.ResetColor();
             Pause();
         }
