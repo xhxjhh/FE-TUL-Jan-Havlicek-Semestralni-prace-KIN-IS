@@ -4,10 +4,12 @@ namespace LetistniRadar
     /// Simulátor letištního radaru – semestrální projekt (konzolová aplikace v C#).
     ///
     /// ETAPA 1: Základní kostra aplikace a radarová mřížka.
+    /// ETAPA 2: Ovládání letadla – zadávání příkazů a jeho pohyb po radaru.
     ///  - Úvodní obrazovka a hlavní menu.
     ///  - Ošetřený vstup od uživatele (TryParse + kontrola rozsahu).
     ///  - Opakované spuštění voleb bez nutnosti ukončit program.
     ///  - Vykreslení radarové mřížky (dvourozměrné pole) s rámečkem.
+    ///  - Datová struktura letadla a jeho pohyb podle příkazů hráče.
     /// </summary>
     internal class Program
     {
@@ -100,24 +102,108 @@ namespace LetistniRadar
         }
 
         /// <summary>
-        /// Spustí novou hru a vykreslí radarovou mřížku s přistávací plochou
-        /// a jedním statickým letadlem (pohyb bude doplněn později).
+        /// Spustí novou hru. Hráč zadává příkazy a navádí letadlo
+        /// po radarové mřížce (časový limit přidáme v další části).
         /// </summary>
         private static void StartGame()
         {
-            Console.Clear();
-            Console.ForegroundColor = ConsoleColor.White;
-            Console.WriteLine("--- Nová hra ---");
-            Console.ResetColor();
-            Console.WriteLine();
+            // Základní mřížka obsahuje prázdné buňky a přistávací plochu.
+            char[,] zaklad = CreateRadar();
 
-            // Vytvoření radarové mřížky a přidání jednoho letadla.
-            char[,] radar = CreateRadar();
-            radar[3, 5] = PlaneSymbol; // dočasně statické letadlo
+            // Datová struktura letadla – zatím jedno letadlo.
+            Letadlo letadlo = new Letadlo(3, 5);
 
-            RenderRadar(radar);
+            string zprava = "";
+            bool hraBezi = true;
 
-            Pause();
+            // Hlavní herní smyčka – běží, dokud hráč nezadá 'k'.
+            while (hraBezi)
+            {
+                Console.Clear();
+                RenderRadar(zaklad, letadlo);
+                Console.WriteLine();
+
+                // Případná chybová zpráva z předchozího tahu.
+                if (zprava.Length > 0)
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine(zprava);
+                    Console.ResetColor();
+                }
+
+                Console.WriteLine("Příkazy: w = nahoru, s = dolů, a = vlevo, d = vpravo, k = ukončit hru");
+
+                char prikaz = ReadCommand();
+                zprava = "";
+
+                switch (prikaz)
+                {
+                    case 'w':
+                        zprava = MovePlane(letadlo, -1, 0);
+                        break;
+                    case 's':
+                        zprava = MovePlane(letadlo, 1, 0);
+                        break;
+                    case 'a':
+                        zprava = MovePlane(letadlo, 0, -1);
+                        break;
+                    case 'd':
+                        zprava = MovePlane(letadlo, 0, 1);
+                        break;
+                    case 'k':
+                        hraBezi = false;
+                        break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Posune letadlo o jeden krok daným směrem. Pokud by letadlo
+        /// vyletělo mimo radar, pohyb neprovede a vrátí chybovou zprávu.
+        /// </summary>
+        /// <returns>Prázdný řetězec při úspěchu, jinak chybová zpráva.</returns>
+        private static string MovePlane(Letadlo letadlo, int deltaRow, int deltaCol)
+        {
+            int newRow = letadlo.Row + deltaRow;
+            int newCol = letadlo.Col + deltaCol;
+
+            // Kontrola, zda nová pozice zůstává v prostoru radaru.
+            if (newRow < 0 || newRow >= RadarHeight || newCol < 0 || newCol >= RadarWidth)
+            {
+                return "Letadlo nemůže opustit prostor radaru!";
+            }
+
+            letadlo.Posun(deltaRow, deltaCol);
+            return "";
+        }
+
+        /// <summary>
+        /// Načte a ověří příkaz od hráče. Vstup je ošetřen tak,
+        /// aby program nespadl při neplatném zadání.
+        /// </summary>
+        /// <returns>Znak platného příkazu (w, a, s, d nebo k).</returns>
+        private static char ReadCommand()
+        {
+            while (true)
+            {
+                Console.Write("Zadejte příkaz: ");
+                string? input = Console.ReadLine();
+
+                if (!string.IsNullOrWhiteSpace(input))
+                {
+                    // Převedeme na malé písmeno, aby fungoval i uppercase vstup.
+                    char prikaz = char.ToLower(input.Trim()[0]);
+
+                    if (prikaz == 'w' || prikaz == 'a' || prikaz == 's' || prikaz == 'd' || prikaz == 'k')
+                    {
+                        return prikaz;
+                    }
+                }
+
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine("Neplatný příkaz! Použijte w, a, s, d nebo k.");
+                Console.ResetColor();
+            }
         }
 
         /// <summary>
@@ -154,12 +240,17 @@ namespace LetistniRadar
         }
 
         /// <summary>
-        /// Vykreslí radarovou mřížku do konzole včetně rámečku
+        /// Vykreslí radarovou mřížku včetně letadla, rámečku
         /// a barevného odlišení jednotlivých prvků.
         /// </summary>
-        /// <param name="radar">Radarová mřížka k vykreslení.</param>
-        private static void RenderRadar(char[,] radar)
+        /// <param name="zaklad">Základní mřížka (prázdné buňky + přistávací plocha).</param>
+        /// <param name="letadlo">Letadlo, které se má na radaru zobrazit.</param>
+        private static void RenderRadar(char[,] zaklad, Letadlo letadlo)
         {
+            // Kopie základní mřížky, do které se dokreslí letadlo.
+            char[,] zobrazeni = (char[,])zaklad.Clone();
+            zobrazeni[letadlo.Row, letadlo.Col] = PlaneSymbol;
+
             // Horní okraj rámečku.
             Console.ForegroundColor = ConsoleColor.DarkGray;
             Console.Write("+");
@@ -177,7 +268,7 @@ namespace LetistniRadar
 
                 for (int col = 0; col < RadarWidth; col++)
                 {
-                    char cell = radar[row, col];
+                    char cell = zobrazeni[row, col];
 
                     // Každý typ prvku má vlastní barvu.
                     Console.ForegroundColor = ColorFor(cell);
@@ -233,8 +324,12 @@ namespace LetistniRadar
             Console.WriteLine("  P - přistávací plocha");
             Console.WriteLine("  . - prázdný vzdušný prostor");
             Console.WriteLine();
+            Console.WriteLine("Příkazy při hře:");
+            Console.WriteLine("  w / s / a / d - pohyb nahoru / dolů / vlevo / vpravo");
+            Console.WriteLine("  k - ukončení hry");
+            Console.WriteLine();
             Console.ForegroundColor = ConsoleColor.DarkGray;
-            Console.WriteLine("(Pohyb letadel a pravidla doplníme v dalších částech.)");
+            Console.WriteLine("(Časový limit a pravidla doplníme v dalších částech.)");
             Console.ResetColor();
             Pause();
         }
