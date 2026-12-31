@@ -118,9 +118,10 @@ namespace LetistniRadar
 
             string zprava = "";
             string vysledek = "";
+            bool uspech = false;
             bool hraBezi = true;
 
-            // Hlavní herní smyčka – běží, dokud hráč nezadá 'k' nebo nedojde palivo.
+            // Hlavní herní smyčka – běží, dokud hráč nezadá 'k' nebo tah neskončí.
             while (hraBezi)
             {
                 Console.Clear();
@@ -173,8 +174,15 @@ namespace LetistniRadar
                 {
                     letadlo.Palivo--;
 
+                    // Nejdříve kontrolujeme přistání – i s posledním palivem je to výhra.
+                    if (IsOnLandingPad(zaklad, letadlo))
+                    {
+                        vysledek = "Letadlo úspěšně přistálo!";
+                        uspech = true;
+                        hraBezi = false;
+                    }
                     // Když palivo dojde, letadlo havaruje.
-                    if (letadlo.Palivo <= 0)
+                    else if (letadlo.Palivo <= 0)
                     {
                         vysledek = "Došlo palivo! Letadlo havarovalo.";
                         hraBezi = false;
@@ -182,22 +190,34 @@ namespace LetistniRadar
                 }
             }
 
-            // Pokud tah skončil neúspěchem, zobrazíme výsledek.
+            // Pokud tah skončil, zobrazíme jeho výsledek.
             if (vysledek.Length > 0)
             {
-                ShowResult(vysledek);
+                ShowResult(vysledek, uspech);
             }
         }
 
         /// <summary>
-        /// Zobrazí obrazovku s výsledkem tahu.
+        /// Zjistí, zda letadlo stojí na přistávací ploše.
+        /// </summary>
+        /// <param name="zaklad">Základní mřížka s přistávací plochou.</param>
+        /// <param name="letadlo">Letadlo, jehož pozice se kontroluje.</param>
+        /// <returns>True, pokud letadlo stojí na přistávací ploše.</returns>
+        private static bool IsOnLandingPad(char[,] zaklad, Letadlo letadlo)
+        {
+            return zaklad[letadlo.Row, letadlo.Col] == LandingPad;
+        }
+
+        /// <summary>
+        /// Zobrazí obrazovku s výsledkem tahu (úspěch / neúspěch).
         /// </summary>
         /// <param name="text">Text výsledku, který se hráči zobrazí.</param>
-        private static void ShowResult(string text)
+        /// <param name="uspech">True, pokud tah skončil úspěchem (přistáním).</param>
+        private static void ShowResult(string text, bool uspech)
         {
             Console.Clear();
-            Console.ForegroundColor = ConsoleColor.Red;
-            Console.WriteLine("--- Konec tahu ---");
+            Console.ForegroundColor = uspech ? ConsoleColor.Green : ConsoleColor.Red;
+            Console.WriteLine(uspech ? "--- Úspěch ---" : "--- Neúspěch ---");
             Console.ResetColor();
             Console.WriteLine();
             Console.WriteLine(text);
