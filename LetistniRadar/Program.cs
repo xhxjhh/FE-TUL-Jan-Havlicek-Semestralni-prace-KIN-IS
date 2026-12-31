@@ -24,6 +24,9 @@ namespace LetistniRadar
         private const char LandingPad = 'P';    // přistávací plocha
         private const char PlaneSymbol = 'A';   // letadlo ve vzduchu
 
+        // Počáteční množství paliva – kolik tahů má letadlo k dispozici (časový limit).
+        private const int StartFuel = 30;
+
         /// <summary>
         /// Vstupní bod programu. Obsahuje hlavní smyčku, která umožňuje
         /// opakované spuštění voleb bez ukončení aplikace.
@@ -103,25 +106,31 @@ namespace LetistniRadar
 
         /// <summary>
         /// Spustí novou hru. Hráč zadává příkazy a navádí letadlo
-        /// po radarové mřížce (časový limit přidáme v další části).
+        /// po radarové mřížce. Každý pohyb spotřebuje palivo (časový limit).
         /// </summary>
         private static void StartGame()
         {
             // Základní mřížka obsahuje prázdné buňky a přistávací plochu.
             char[,] zaklad = CreateRadar();
 
-            // Datová struktura letadla – zatím jedno letadlo.
-            Letadlo letadlo = new Letadlo(3, 5);
+            // Datová struktura letadla – zatím jedno letadlo s palivem.
+            Letadlo letadlo = new Letadlo(3, 5, StartFuel);
 
             string zprava = "";
+            string vysledek = "";
             bool hraBezi = true;
 
-            // Hlavní herní smyčka – běží, dokud hráč nezadá 'k'.
+            // Hlavní herní smyčka – běží, dokud hráč nezadá 'k' nebo nedojde palivo.
             while (hraBezi)
             {
                 Console.Clear();
                 RenderRadar(zaklad, letadlo);
                 Console.WriteLine();
+
+                // Zobrazení zbývajícího paliva (časový limit).
+                Console.ForegroundColor = ConsoleColor.Cyan;
+                Console.WriteLine($"Zbývající palivo: {letadlo.Palivo}");
+                Console.ResetColor();
 
                 // Případná chybová zpráva z předchozího tahu.
                 if (zprava.Length > 0)
@@ -135,6 +144,13 @@ namespace LetistniRadar
 
                 char prikaz = ReadCommand();
                 zprava = "";
+
+                // Ukončení tahu hráčem.
+                if (prikaz == 'k')
+                {
+                    hraBezi = false;
+                    continue;
+                }
 
                 switch (prikaz)
                 {
@@ -150,11 +166,42 @@ namespace LetistniRadar
                     case 'd':
                         zprava = MovePlane(letadlo, 0, 1);
                         break;
-                    case 'k':
+                }
+
+                // Úspěšný pohyb spotřebuje jedno palivo.
+                if (zprava.Length == 0)
+                {
+                    letadlo.Palivo--;
+
+                    // Když palivo dojde, letadlo havaruje.
+                    if (letadlo.Palivo <= 0)
+                    {
+                        vysledek = "Došlo palivo! Letadlo havarovalo.";
                         hraBezi = false;
-                        break;
+                    }
                 }
             }
+
+            // Pokud tah skončil neúspěchem, zobrazíme výsledek.
+            if (vysledek.Length > 0)
+            {
+                ShowResult(vysledek);
+            }
+        }
+
+        /// <summary>
+        /// Zobrazí obrazovku s výsledkem tahu.
+        /// </summary>
+        /// <param name="text">Text výsledku, který se hráči zobrazí.</param>
+        private static void ShowResult(string text)
+        {
+            Console.Clear();
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine("--- Konec tahu ---");
+            Console.ResetColor();
+            Console.WriteLine();
+            Console.WriteLine(text);
+            Pause();
         }
 
         /// <summary>

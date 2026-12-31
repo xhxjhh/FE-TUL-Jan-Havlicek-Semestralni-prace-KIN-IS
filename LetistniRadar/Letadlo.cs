@@ -13,14 +13,22 @@ namespace LetistniRadar
         public int Col { get; set; }
 
         /// <summary>
-        /// Vytvoří letadlo na zadané pozici.
+        /// Zbývající palivo letadla. Každý provedený pohyb jedno palivo spotřebuje.
+        /// Slouží jako časový limit – když palivo dojde, letadlo havaruje.
+        /// </summary>
+        public int Palivo { get; set; }
+
+        /// <summary>
+        /// Vytvoří letadlo na zadané pozici s daným množstvím paliva.
         /// </summary>
         /// <param name="row">Počáteční řádek.</param>
         /// <param name="col">Počáteční sloupec.</param>
-        public Letadlo(int row, int col)
+        /// <param name="palivo">Počáteční množství paliva.</param>
+        public Letadlo(int row, int col, int palivo)
         {
             Row = row;
             Col = col;
+            Palivo = palivo;
         }
 
         /// <summary>
