@@ -25,7 +25,8 @@ namespace LetistniRadar
         // Symboly použité na radaru.
         private const char LandingPad = 'P';     // přistávací plocha
         private const char PlaneSymbol = 'A';    // letadlo ve vzduchu
-        private const char CollisionSymbol = 'X'; // srážka dvou letadel
+        private const char CollisionSymbol = 'X'; // srážka / náraz
+        private const char Obstacle = '#';       // překážka (náraz = havárie)
 
         // Počáteční množství paliva – kolik tahů má letadlo k dispozici (časový limit).
         private const int StartFuel = 30;
@@ -64,7 +65,7 @@ namespace LetistniRadar
 
             Console.WriteLine();
             Console.WriteLine("Děkuji za hru. Stiskněte libovolnou klávesu pro ukončení...");
-            Console.ReadKey(true);
+            SafeReadKey();
         }
 
         /// <summary>
@@ -72,7 +73,7 @@ namespace LetistniRadar
         /// </summary>
         private static void ShowTitle()
         {
-            Console.Clear();
+            SafeClear();
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("========================================");
             Console.WriteLine("      SIMULÁTOR LETIŠTNÍHO RADARU       ");
@@ -137,7 +138,7 @@ namespace LetistniRadar
             // Hlavní herní smyčka – běží, dokud hráč nezadá 'k' nebo hra neskončí.
             while (hraBezi)
             {
-                Console.Clear();
+                SafeClear();
                 RenderRadar(zaklad, letadla);
                 Console.WriteLine();
 
@@ -236,6 +237,14 @@ namespace LetistniRadar
                 if (JeKolize(letadla, out Letadlo? prvni, out Letadlo? druhe))
                 {
                     vysledek = $"Srážka! Letadla {prvni!.Cislo} a {druhe!.Cislo} se srazila.";
+                    hraBezi = false;
+                    continue;
+                }
+
+                // Detekce nárazu do překážky.
+                if (JeNaraz(zaklad, letadla, out Letadlo? vinnik))
+                {
+                    vysledek = $"Letadlo {vinnik!.Cislo} narazilo do překážky!";
                     hraBezi = false;
                     continue;
                 }
@@ -373,6 +382,29 @@ namespace LetistniRadar
         }
 
         /// <summary>
+        /// Zjistí, zda některé letadlo ve vzduchu narazilo do překážky.
+        /// </summary>
+        /// <param name="zaklad">Základní mřížka s překážkami.</param>
+        /// <param name="letadla">Seznam letadel.</param>
+        /// <param name="vinnik">Letadlo, které do překážky narazilo.</param>
+        /// <returns>True, pokud došlo k nárazu.</returns>
+        private static bool JeNaraz(char[,] zaklad, List<Letadlo> letadla, out Letadlo? vinnik)
+        {
+            vinnik = null;
+
+            foreach (Letadlo l in letadla)
+            {
+                if (!l.Pristalo && zaklad[l.Row, l.Col] == Obstacle)
+                {
+                    vinnik = l;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Zjistí, zda letadlo stojí na přistávací ploše.
         /// </summary>
         /// <param name="zaklad">Základní mřížka s přistávací plochou.</param>
@@ -393,7 +425,7 @@ namespace LetistniRadar
         /// <param name="souhrn">Souhrnné statistiky odehrané hry.</param>
         private static void ShowResult(char[,] zaklad, List<Letadlo> letadla, string text, bool uspech, string souhrn)
         {
-            Console.Clear();
+            SafeClear();
             RenderRadar(zaklad, letadla);
             Console.WriteLine();
             Console.ForegroundColor = uspech ? ConsoleColor.Green : ConsoleColor.Red;
@@ -524,6 +556,28 @@ namespace LetistniRadar
                 }
             }
 
+            // Překážky v prostoru – do nich letadlo nesmí vletět (náraz = havárie).
+            // Svislá stěna.
+            for (int row = 3; row <= 8; row++)
+            {
+                radar[row, 10] = Obstacle;
+            }
+
+            // Vodorovná stěna.
+            for (int col = 25; col <= 32; col++)
+            {
+                radar[14, col] = Obstacle;
+            }
+
+            // Menší blok překážek.
+            for (int row = 6; row <= 7; row++)
+            {
+                for (int col = 28; col <= 30; col++)
+                {
+                    radar[row, col] = Obstacle;
+                }
+            }
+
             return radar;
         }
 
@@ -543,8 +597,8 @@ namespace LetistniRadar
                 // Přistálá letadla se již na radaru nezobrazují.
                 if (!l.Pristalo)
                 {
-                    // Pokud na buňce už jiné letadlo je, vznikne srážka.
-                    if (zobrazeni[l.Row, l.Col] == PlaneSymbol)
+                    // Srážka dvou letadel nebo náraz do překážky = symbol X.
+                    if (zobrazeni[l.Row, l.Col] == PlaneSymbol || zobrazeni[l.Row, l.Col] == Obstacle)
                     {
                         zobrazeni[l.Row, l.Col] = CollisionSymbol;
                     }
@@ -604,6 +658,8 @@ namespace LetistniRadar
                     return ConsoleColor.Yellow;
                 case LandingPad:
                     return ConsoleColor.Green;
+                case Obstacle:
+                    return ConsoleColor.DarkRed;
                 case CollisionSymbol:
                     return ConsoleColor.Red;
                 default:
@@ -616,19 +672,21 @@ namespace LetistniRadar
         /// </summary>
         private static void ShowHelp()
         {
-            Console.Clear();
+            SafeClear();
             Console.ForegroundColor = ConsoleColor.White;
             Console.WriteLine("--- Ovládání ---");
             Console.ResetColor();
             Console.WriteLine();
             Console.WriteLine("Radar zobrazuje letadla ve vzduchu.");
             Console.WriteLine("Cílem je navést letadla na přistávací plochu (P)");
-            Console.WriteLine("dříve, než jim dojde palivo. Letadla se nesmí srazit.");
+            Console.WriteLine("dříve, než jim dojde palivo. Letadla se nesmí srazit");
+            Console.WriteLine("ani vletět do překážky.");
             Console.WriteLine();
             Console.WriteLine("Symboly na radaru:");
             Console.WriteLine("  A - letadlo ve vzduchu");
             Console.WriteLine("  P - přistávací plocha");
-            Console.WriteLine("  X - srážka dvou letadel");
+            Console.WriteLine("  # - překážka (náraz = havárie)");
+            Console.WriteLine("  X - srážka / náraz letadla");
             Console.WriteLine("  . - prázdný vzdušný prostor");
             Console.WriteLine();
             Console.WriteLine("Příkazy při hře:");
@@ -640,10 +698,40 @@ namespace LetistniRadar
             Console.WriteLine("Jeden řádek příkazů = jeden časový okamžik (tah) –");
             Console.WriteLine("všem letadlům ve vzduchu při něm ubývá palivo.");
             Console.WriteLine();
-            Console.ForegroundColor = ConsoleColor.DarkGray;
-            Console.WriteLine("(Překážky v prostoru doplníme v další části.)");
-            Console.ResetColor();
+            Console.WriteLine("Do překážek (#) letadla nesmí vletět – náraz znamená havárii.");
             Pause();
+        }
+
+        /// <summary>
+        /// Vymaže obrazovku. Pokud není připojena konzole (např. přesměrovaný
+        /// výstup), vymazání se přeskočí a program nespadne.
+        /// </summary>
+        private static void SafeClear()
+        {
+            try
+            {
+                Console.Clear();
+            }
+            catch (System.IO.IOException)
+            {
+                // Bez připojené konzole není co mazat.
+            }
+        }
+
+        /// <summary>
+        /// Čeká na stisk klávesy. Pokud není možné klávesu načíst
+        /// (přesměrovaný vstup), čekání se přeskočí a program nespadne.
+        /// </summary>
+        private static void SafeReadKey()
+        {
+            try
+            {
+                Console.ReadKey(true);
+            }
+            catch (System.InvalidOperationException)
+            {
+                // Bez interaktivní konzole nelze klávesu načíst.
+            }
         }
 
         /// <summary>
@@ -653,7 +741,7 @@ namespace LetistniRadar
         {
             Console.WriteLine();
             Console.WriteLine("Stiskněte libovolnou klávesu pro pokračování...");
-            Console.ReadKey(true);
+            SafeReadKey();
         }
     }
 }
