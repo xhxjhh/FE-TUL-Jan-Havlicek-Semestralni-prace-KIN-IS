@@ -29,6 +29,9 @@ namespace LetistniRadar
         // Počáteční množství paliva – kolik tahů má letadlo k dispozici (časový limit).
         private const int StartFuel = 30;
 
+        // Nejlepší dosažené skóre v rámci jednoho spuštění programu (statistika).
+        private static int nejlepsiSkore = 0;
+
         /// <summary>
         /// Vstupní bod programu. Obsahuje hlavní smyčku, která umožňuje
         /// opakované spuštění voleb bez ukončení aplikace.
@@ -128,6 +131,7 @@ namespace LetistniRadar
             string vysledek = "";
             bool uspech = false;
             bool hraBezi = true;
+            int tahy = 0;
 
             // Hlavní herní smyčka – běží, dokud hráč nezadá 'k' nebo hra neskončí.
             while (hraBezi)
@@ -198,6 +202,8 @@ namespace LetistniRadar
                 }
 
                 // Čas plyne – všem letadlům ve vzduchu ubývá palivo.
+                // Platný pohyb se počítá jako odehraný tah.
+                tahy++;
                 foreach (Letadlo l in letadla)
                 {
                     if (!l.Pristalo)
@@ -248,10 +254,36 @@ namespace LetistniRadar
                 }
             }
 
-            // Pokud hra skončila, zobrazíme poslední stav radaru a výsledek.
+            // Pokud hra skončila, spočítáme statistiky a zobrazíme poslední stav.
             if (vysledek.Length > 0)
             {
-                ShowResult(zaklad, letadla, vysledek, uspech);
+                // Počet úspěšně přistálých letadel a jejich zbývající palivo.
+                int pristala = 0;
+                int zbylePalivo = 0;
+                foreach (Letadlo l in letadla)
+                {
+                    if (l.Pristalo)
+                    {
+                        pristala++;
+                        zbylePalivo += l.Palivo;
+                    }
+                }
+
+                // Skóre: 100 bodů za každé přistálé letadlo
+                // + 2 body za každou ušetřenou jednotku paliva.
+                int skore = pristala * 100 + zbylePalivo * 2;
+                if (skore > nejlepsiSkore)
+                {
+                    nejlepsiSkore = skore;
+                }
+
+                string souhrn =
+                    $"Přistálo letadel : {pristala} z {letadla.Count}\n" +
+                    $"Odehráno tahů   : {tahy}\n" +
+                    $"Skóre tahu      : {skore}\n" +
+                    $"Nejlepší skóre  : {nejlepsiSkore}";
+
+                ShowResult(zaklad, letadla, vysledek, uspech, souhrn);
             }
         }
 
@@ -341,13 +373,14 @@ namespace LetistniRadar
         }
 
         /// <summary>
-        /// Zobrazí poslední stav radaru a výsledek tahu (úspěch / neúspěch).
+        /// Zobrazí poslední stav radaru, výsledek tahu a souhrnné statistiky.
         /// </summary>
         /// <param name="zaklad">Základní mřížka radaru.</param>
         /// <param name="letadla">Seznam letadel pro závěrečné vykreslení.</param>
         /// <param name="text">Text výsledku, který se hráči zobrazí.</param>
         /// <param name="uspech">True, pokud tah skončil úspěchem (přistáním).</param>
-        private static void ShowResult(char[,] zaklad, List<Letadlo> letadla, string text, bool uspech)
+        /// <param name="souhrn">Souhrnné statistiky odehrané hry.</param>
+        private static void ShowResult(char[,] zaklad, List<Letadlo> letadla, string text, bool uspech, string souhrn)
         {
             Console.Clear();
             RenderRadar(zaklad, letadla);
@@ -356,6 +389,10 @@ namespace LetistniRadar
             Console.WriteLine(uspech ? "--- Úspěch ---" : "--- Neúspěch ---");
             Console.ResetColor();
             Console.WriteLine(text);
+            Console.WriteLine();
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine(souhrn);
+            Console.ResetColor();
             Pause();
         }
 
