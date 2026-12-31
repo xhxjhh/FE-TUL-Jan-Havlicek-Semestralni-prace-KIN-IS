@@ -22,8 +22,9 @@ namespace LetistniRadar
         private const char EmptyCell = '.';
 
         // Symboly použité na radaru.
-        private const char LandingPad = 'P';    // přistávací plocha
-        private const char PlaneSymbol = 'A';   // letadlo ve vzduchu
+        private const char LandingPad = 'P';     // přistávací plocha
+        private const char PlaneSymbol = 'A';    // letadlo ve vzduchu
+        private const char CollisionSymbol = 'X'; // srážka dvou letadel
 
         // Počáteční množství paliva – kolik tahů má letadlo k dispozici (časový limit).
         private const int StartFuel = 30;
@@ -214,6 +215,14 @@ namespace LetistniRadar
                     }
                 }
 
+                // Detekce srážky dvou letadel, která jsou stále ve vzduchu.
+                if (JeKolize(letadla, out Letadlo? prvni, out Letadlo? druhe))
+                {
+                    vysledek = $"Srážka! Letadla {prvni!.Cislo} a {druhe!.Cislo} se srazila.";
+                    hraBezi = false;
+                    continue;
+                }
+
                 // Havárie – některému letadlu došlo palivo.
                 foreach (Letadlo l in letadla)
                 {
@@ -239,10 +248,10 @@ namespace LetistniRadar
                 }
             }
 
-            // Pokud hra skončila, zobrazíme výsledek.
+            // Pokud hra skončila, zobrazíme poslední stav radaru a výsledek.
             if (vysledek.Length > 0)
             {
-                ShowResult(vysledek, uspech);
+                ShowResult(zaklad, letadla, vysledek, uspech);
             }
         }
 
@@ -282,6 +291,45 @@ namespace LetistniRadar
         }
 
         /// <summary>
+        /// Zjistí, zda se dvě letadla ve vzduchu nacházejí na stejné buňce.
+        /// </summary>
+        /// <param name="letadla">Seznam letadel.</param>
+        /// <param name="prvni">První letadlo účastnící se srážky.</param>
+        /// <param name="druhe">Druhé letadlo účastnící se srážky.</param>
+        /// <returns>True, pokud došlo ke srážce.</returns>
+        private static bool JeKolize(List<Letadlo> letadla, out Letadlo? prvni, out Letadlo? druhe)
+        {
+            prvni = null;
+            druhe = null;
+
+            for (int i = 0; i < letadla.Count; i++)
+            {
+                if (letadla[i].Pristalo)
+                {
+                    continue;
+                }
+
+                for (int j = i + 1; j < letadla.Count; j++)
+                {
+                    if (letadla[j].Pristalo)
+                    {
+                        continue;
+                    }
+
+                    // Srážka nastane, když dvě letadla ve vzduchu sdílejí stejnou buňku.
+                    if (letadla[i].Row == letadla[j].Row && letadla[i].Col == letadla[j].Col)
+                    {
+                        prvni = letadla[i];
+                        druhe = letadla[j];
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Zjistí, zda letadlo stojí na přistávací ploše.
         /// </summary>
         /// <param name="zaklad">Základní mřížka s přistávací plochou.</param>
@@ -293,17 +341,20 @@ namespace LetistniRadar
         }
 
         /// <summary>
-        /// Zobrazí obrazovku s výsledkem tahu (úspěch / neúspěch).
+        /// Zobrazí poslední stav radaru a výsledek tahu (úspěch / neúspěch).
         /// </summary>
+        /// <param name="zaklad">Základní mřížka radaru.</param>
+        /// <param name="letadla">Seznam letadel pro závěrečné vykreslení.</param>
         /// <param name="text">Text výsledku, který se hráči zobrazí.</param>
         /// <param name="uspech">True, pokud tah skončil úspěchem (přistáním).</param>
-        private static void ShowResult(string text, bool uspech)
+        private static void ShowResult(char[,] zaklad, List<Letadlo> letadla, string text, bool uspech)
         {
             Console.Clear();
+            RenderRadar(zaklad, letadla);
+            Console.WriteLine();
             Console.ForegroundColor = uspech ? ConsoleColor.Green : ConsoleColor.Red;
             Console.WriteLine(uspech ? "--- Úspěch ---" : "--- Neúspěch ---");
             Console.ResetColor();
-            Console.WriteLine();
             Console.WriteLine(text);
             Pause();
         }
@@ -424,7 +475,15 @@ namespace LetistniRadar
                 // Přistálá letadla se již na radaru nezobrazují.
                 if (!l.Pristalo)
                 {
-                    zobrazeni[l.Row, l.Col] = PlaneSymbol;
+                    // Pokud na buňce už jiné letadlo je, vznikne srážka.
+                    if (zobrazeni[l.Row, l.Col] == PlaneSymbol)
+                    {
+                        zobrazeni[l.Row, l.Col] = CollisionSymbol;
+                    }
+                    else
+                    {
+                        zobrazeni[l.Row, l.Col] = PlaneSymbol;
+                    }
                 }
             }
 
@@ -477,6 +536,8 @@ namespace LetistniRadar
                     return ConsoleColor.Yellow;
                 case LandingPad:
                     return ConsoleColor.Green;
+                case CollisionSymbol:
+                    return ConsoleColor.Red;
                 default:
                     return ConsoleColor.DarkGray;
             }
@@ -499,6 +560,7 @@ namespace LetistniRadar
             Console.WriteLine("Symboly na radaru:");
             Console.WriteLine("  A - letadlo ve vzduchu");
             Console.WriteLine("  P - přistávací plocha");
+            Console.WriteLine("  X - srážka dvou letadel");
             Console.WriteLine("  . - prázdný vzdušný prostor");
             Console.WriteLine();
             Console.WriteLine("Příkazy při hře:");
@@ -510,7 +572,7 @@ namespace LetistniRadar
             Console.WriteLine("letadlům ve vzduchu při něm ubývá palivo.");
             Console.WriteLine();
             Console.ForegroundColor = ConsoleColor.DarkGray;
-            Console.WriteLine("(Detekce srážek bude doplněna v další části.)");
+            Console.WriteLine("(Skóre a statistiky doplníme v další části.)");
             Console.ResetColor();
             Pause();
         }
