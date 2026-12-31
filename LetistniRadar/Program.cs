@@ -6,6 +6,7 @@ namespace LetistniRadar
     /// ETAPA 1: Základní kostra aplikace a radarová mřížka.
     /// ETAPA 2: Ovládání letadla – zadávání příkazů a jeho pohyb po radaru.
     /// ETAPA 3: Více letadel, detekce srážek a skóre.
+    /// ETAPA 4: Více příkazů v jednom tahu a překážky v prostoru.
     ///  - Úvodní obrazovka a hlavní menu.
     ///  - Ošetřený vstup od uživatele (TryParse + kontrola rozsahu).
     ///  - Opakované spuštění voleb bez nutnosti ukončit program.
@@ -158,45 +159,55 @@ namespace LetistniRadar
                     Console.ResetColor();
                 }
 
-                Console.WriteLine("Příkaz: <číslo letadla> <směr>   (směr w/s/a/d), k = ukončit hru");
+                Console.WriteLine("Příkaz: <číslo> <směr> ... (lze více najednou, např. \"1 w 2 a\"), k = konec");
 
-                (int cislo, char smer) = ReadCommand(letadla.Count);
+                List<(int cislo, char smer)> prikazy = ReadCommands(letadla.Count);
                 zprava = "";
 
-                // Ukončení hry hráčem.
-                if (smer == 'k')
+                // Prázdný seznam = ukončení hry hráčem.
+                if (prikazy.Count == 0)
                 {
                     hraBezi = false;
                     continue;
                 }
 
-                // Vyhledání zvoleného letadla.
-                Letadlo? vybrane = NajdiLetadlo(letadla, cislo);
-                if (vybrane == null || vybrane.Pristalo)
+                // Provedení všech zadaných pohybů – patří do jednoho tahu.
+                bool chybaTahu = false;
+                foreach ((int cislo, char smer) in prikazy)
                 {
-                    zprava = $"Letadlo {cislo} nelze navádět.";
-                    continue;
+                    Letadlo? vybrane = NajdiLetadlo(letadla, cislo);
+                    if (vybrane == null || vybrane.Pristalo)
+                    {
+                        zprava = $"Letadlo {cislo} nelze navádět.";
+                        chybaTahu = true;
+                        break;
+                    }
+
+                    switch (smer)
+                    {
+                        case 'w':
+                            zprava = MovePlane(vybrane, -1, 0);
+                            break;
+                        case 's':
+                            zprava = MovePlane(vybrane, 1, 0);
+                            break;
+                        case 'a':
+                            zprava = MovePlane(vybrane, 0, -1);
+                            break;
+                        case 'd':
+                            zprava = MovePlane(vybrane, 0, 1);
+                            break;
+                    }
+
+                    // Neplatný pohyb (mimo radar) – tah se nepočítá.
+                    if (zprava.Length > 0)
+                    {
+                        chybaTahu = true;
+                        break;
+                    }
                 }
 
-                // Provedení pohybu zvoleného letadla.
-                switch (smer)
-                {
-                    case 'w':
-                        zprava = MovePlane(vybrane, -1, 0);
-                        break;
-                    case 's':
-                        zprava = MovePlane(vybrane, 1, 0);
-                        break;
-                    case 'a':
-                        zprava = MovePlane(vybrane, 0, -1);
-                        break;
-                    case 'd':
-                        zprava = MovePlane(vybrane, 0, 1);
-                        break;
-                }
-
-                // Neplatný pohyb (mimo radar) – tah se nepočítá.
-                if (zprava.Length > 0)
+                if (chybaTahu)
                 {
                     continue;
                 }
@@ -417,12 +428,15 @@ namespace LetistniRadar
         }
 
         /// <summary>
-        /// Načte a ověří příkaz od hráče ve tvaru "číslo směr" (např. "1 w").
+        /// Načte a ověří příkazy od hráče. Na jednom řádku lze zadat více
+        /// dvojic "číslo směr" (např. "1 w 2 a"), které se provedou v jednom tahu.
         /// Vstup je ošetřen tak, aby program nespadl při neplatném zadání.
         /// </summary>
         /// <param name="pocetLetadel">Počet letadel (mez pro číslo letadla).</param>
-        /// <returns>Dvojici (číslo letadla, směr). Směr 'k' znamená ukončení hry.</returns>
-        private static (int cislo, char smer) ReadCommand(int pocetLetadel)
+        /// <returns>
+        /// Seznam dvojic (číslo letadla, směr). Prázdný seznam znamená ukončení hry.
+        /// </returns>
+        private static List<(int cislo, char smer)> ReadCommands(int pocetLetadel)
         {
             while (true)
             {
@@ -433,32 +447,49 @@ namespace LetistniRadar
                 {
                     string text = input.Trim();
 
-                    // Samotné "k" ukončí hru.
+                    // Samotné "k" ukončí hru (prázdný seznam).
                     if (char.ToLower(text[0]) == 'k')
                     {
-                        return (0, 'k');
+                        return new List<(int cislo, char smer)>();
                     }
 
-                    // Rozdělení na číslo letadla a směr.
+                    // Rozdělení na jednotlivé části (dvojice číslo + směr).
                     string[] casti = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-                    if (casti.Length == 2)
+                    // Musí jít o sudý počet částí: (číslo, směr) (číslo, směr) ...
+                    if (casti.Length > 0 && casti.Length % 2 == 0)
                     {
-                        // TryParse zajistí, že nečíselné zadání program neshodí.
-                        if (int.TryParse(casti[0], out int cislo) && cislo >= 1 && cislo <= pocetLetadel)
-                        {
-                            char smer = char.ToLower(casti[1][0]);
+                        var prikazy = new List<(int cislo, char smer)>();
+                        bool vsechnyPlatne = true;
 
-                            if (smer == 'w' || smer == 'a' || smer == 's' || smer == 'd')
+                        for (int i = 0; i < casti.Length; i += 2)
+                        {
+                            // TryParse zajistí, že nečíselné zadání program neshodí.
+                            if (int.TryParse(casti[i], out int cislo) && cislo >= 1 && cislo <= pocetLetadel)
                             {
-                                return (cislo, smer);
+                                char smer = char.ToLower(casti[i + 1][0]);
+
+                                if (smer == 'w' || smer == 'a' || smer == 's' || smer == 'd')
+                                {
+                                    prikazy.Add((cislo, smer));
+                                    continue;
+                                }
                             }
+
+                            vsechnyPlatne = false;
+                            break;
+                        }
+
+                        if (vsechnyPlatne)
+                        {
+                            return prikazy;
                         }
                     }
                 }
 
                 Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine($"Neplatný příkaz! Zadejte např. \"1 w\" (číslo 1-{pocetLetadel} a směr w/a/s/d) nebo k.");
+                Console.WriteLine($"Neplatný příkaz! Zadejte dvojice \"číslo směr\", např. \"1 w 2 a\" " +
+                                  $"(číslo 1-{pocetLetadel}, směr w/a/s/d) nebo k.");
                 Console.ResetColor();
             }
         }
@@ -602,14 +633,15 @@ namespace LetistniRadar
             Console.WriteLine();
             Console.WriteLine("Příkazy při hře:");
             Console.WriteLine("  <číslo> <směr> - navedení letadla, např. \"1 w\"");
+            Console.WriteLine("  Lze zadat více příkazů najednou, např. \"1 w 2 a\"");
             Console.WriteLine("  směry: w = nahoru, s = dolů, a = vlevo, d = vpravo");
             Console.WriteLine("  k - ukončení hry");
             Console.WriteLine();
-            Console.WriteLine("Každý příkaz znamená jeden časový okamžik – všem");
-            Console.WriteLine("letadlům ve vzduchu při něm ubývá palivo.");
+            Console.WriteLine("Jeden řádek příkazů = jeden časový okamžik (tah) –");
+            Console.WriteLine("všem letadlům ve vzduchu při něm ubývá palivo.");
             Console.WriteLine();
             Console.ForegroundColor = ConsoleColor.DarkGray;
-            Console.WriteLine("(Skóre a statistiky doplníme v další části.)");
+            Console.WriteLine("(Překážky v prostoru doplníme v další části.)");
             Console.ResetColor();
             Pause();
         }
