@@ -16,20 +16,21 @@ namespace LetistniRadar
     internal class Program
     {
         // Rozměry radarové mřížky: výška = počet řádků, šířka = počet sloupců.
-        private const int RadarHeight = 20;
-        private const int RadarWidth = 40;
+        private const int RadarHeight = 12;
+        private const int RadarWidth = 24;
 
         // Symbol prázdné buňky (volný vzdušný prostor).
         private const char EmptyCell = '.';
 
         // Symboly použité na radaru.
+        // Každé letadlo se zobrazuje svým pořadovým číslem (1, 2, 3) – viz SymbolLetadla.
         private const char LandingPad = 'P';     // přistávací plocha
-        private const char PlaneSymbol = 'A';    // letadlo ve vzduchu
         private const char CollisionSymbol = 'X'; // srážka / náraz
         private const char Obstacle = '#';       // překážka (náraz = havárie)
 
         // Počáteční množství paliva – kolik tahů má letadlo k dispozici (časový limit).
-        private const int StartFuel = 30;
+        // Nastaveno úměrně k menšímu radaru, aby hra nebyla zbytečně dlouhá.
+        private const int StartFuel = 18;
 
         // Nejlepší dosažené skóre v rámci jednoho spuštění programu (statistika).
         private static int nejlepsiSkore = 0;
@@ -77,6 +78,7 @@ namespace LetistniRadar
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("========================================");
             Console.WriteLine("      SIMULÁTOR LETIŠTNÍHO RADARU       ");
+            Console.WriteLine("            Jan Havlíček                ");
             Console.WriteLine("========================================");
             Console.ResetColor();
             Console.WriteLine();
@@ -122,11 +124,13 @@ namespace LetistniRadar
             char[,] zaklad = CreateRadar();
 
             // Seznam letadel na různých startovních pozicích.
+            // Pozice odpovídají menší mřížce 12x24 (řádky 0-11, sloupce 0-23)
+            // a neleží na překážkách ani na přistávací ploše.
             List<Letadlo> letadla = new List<Letadlo>
             {
-                new Letadlo(1, 2, 4, StartFuel),
-                new Letadlo(2, 17, 35, StartFuel),
-                new Letadlo(3, 2, 35, StartFuel)
+                new Letadlo(1, 2, 2, StartFuel),
+                new Letadlo(2, 9, 21, StartFuel),
+                new Letadlo(3, 2, 20, StartFuel)
             };
 
             string zprava = "";
@@ -143,9 +147,10 @@ namespace LetistniRadar
                 Console.WriteLine();
 
                 // Zobrazení stavu jednotlivých letadel (palivo).
-                Console.ForegroundColor = ConsoleColor.Cyan;
+                // Barva textu odpovídá barvě daného letadla na radaru.
                 foreach (Letadlo l in letadla)
                 {
+                    Console.ForegroundColor = ColorLetadla(l.Cislo);
                     Console.WriteLine(l.Pristalo
                         ? $"Letadlo {l.Cislo}: přistálo"
                         : $"Letadlo {l.Cislo}: palivo {l.Palivo}");
@@ -557,22 +562,24 @@ namespace LetistniRadar
             }
 
             // Překážky v prostoru – do nich letadlo nesmí vletět (náraz = havárie).
-            // Svislá stěna.
-            for (int row = 3; row <= 8; row++)
+            // Pozice jsou zvolené vzhledem k menší mřížce tak, aby vždy
+            // zůstala volná cesta k přistávací ploše.
+            // Svislá stěna (vlevo od plochy).
+            for (int row = 2; row <= 4; row++)
             {
-                radar[row, 10] = Obstacle;
+                radar[row, 6] = Obstacle;
             }
 
-            // Vodorovná stěna.
-            for (int col = 25; col <= 32; col++)
+            // Vodorovná stěna (vpravo dole).
+            for (int col = 15; col <= 20; col++)
             {
-                radar[14, col] = Obstacle;
+                radar[8, col] = Obstacle;
             }
 
-            // Menší blok překážek.
-            for (int row = 6; row <= 7; row++)
+            // Menší blok překážek (vpravo nahoře).
+            for (int row = 3; row <= 4; row++)
             {
-                for (int col = 28; col <= 30; col++)
+                for (int col = 16; col <= 18; col++)
                 {
                     radar[row, col] = Obstacle;
                 }
@@ -597,14 +604,17 @@ namespace LetistniRadar
                 // Přistálá letadla se již na radaru nezobrazují.
                 if (!l.Pristalo)
                 {
+                    char stavajici = zobrazeni[l.Row, l.Col];
+
                     // Srážka dvou letadel nebo náraz do překážky = symbol X.
-                    if (zobrazeni[l.Row, l.Col] == PlaneSymbol || zobrazeni[l.Row, l.Col] == Obstacle)
+                    if (JeSymbolLetadla(stavajici) || stavajici == Obstacle)
                     {
                         zobrazeni[l.Row, l.Col] = CollisionSymbol;
                     }
                     else
                     {
-                        zobrazeni[l.Row, l.Col] = PlaneSymbol;
+                        // Každé letadlo má na radaru své číslo, hráč je snadno rozezná.
+                        zobrazeni[l.Row, l.Col] = SymbolLetadla(l.Cislo);
                     }
                 }
             }
@@ -648,14 +658,59 @@ namespace LetistniRadar
         }
 
         /// <summary>
+        /// Vrátí symbol, kterým se letadlo zobrazuje na radaru (jeho pořadové číslo).
+        /// </summary>
+        /// <param name="cislo">Pořadové číslo letadla.</param>
+        /// <returns>Znak s číslem letadla (např. '1').</returns>
+        private static char SymbolLetadla(int cislo)
+        {
+            return (char)('0' + cislo);
+        }
+
+        /// <summary>
+        /// Zjistí, zda daný znak představuje letadlo (číslice 1-9).
+        /// </summary>
+        /// <param name="cell">Znak buňky na radaru.</param>
+        /// <returns>True, pokud jde o symbol letadla.</returns>
+        private static bool JeSymbolLetadla(char cell)
+        {
+            return cell >= '1' && cell <= '9';
+        }
+
+        /// <summary>
+        /// Vrátí barvu, kterou se dané letadlo zobrazuje (na radaru i ve výpisu stavu).
+        /// Každé letadlo má vlastní barvu, aby se dalo snadno rozeznat.
+        /// </summary>
+        /// <param name="cislo">Pořadové číslo letadla.</param>
+        /// <returns>Barva přiřazená letadlu.</returns>
+        private static ConsoleColor ColorLetadla(int cislo)
+        {
+            switch (cislo)
+            {
+                case 1:
+                    return ConsoleColor.Yellow;
+                case 2:
+                    return ConsoleColor.Cyan;
+                case 3:
+                    return ConsoleColor.Magenta;
+                default:
+                    return ConsoleColor.Yellow;
+            }
+        }
+
+        /// <summary>
         /// Vrátí barvu odpovídající danému symbolu na radaru.
         /// </summary>
         private static ConsoleColor ColorFor(char cell)
         {
+            // Číslice představují letadla – barva se odvíjí od jejich čísla.
+            if (JeSymbolLetadla(cell))
+            {
+                return ColorLetadla(cell - '0');
+            }
+
             switch (cell)
             {
-                case PlaneSymbol:
-                    return ConsoleColor.Yellow;
                 case LandingPad:
                     return ConsoleColor.Green;
                 case Obstacle:
@@ -683,7 +738,7 @@ namespace LetistniRadar
             Console.WriteLine("ani vletět do překážky.");
             Console.WriteLine();
             Console.WriteLine("Symboly na radaru:");
-            Console.WriteLine("  A - letadlo ve vzduchu");
+            Console.WriteLine("  1, 2, 3 - letadla ve vzduchu (každé má vlastní barvu)");
             Console.WriteLine("  P - přistávací plocha");
             Console.WriteLine("  # - překážka (náraz = havárie)");
             Console.WriteLine("  X - srážka / náraz letadla");
